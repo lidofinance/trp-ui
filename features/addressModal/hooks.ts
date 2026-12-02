@@ -11,6 +11,8 @@ export const useENS = (address = '') => {
     if (chainId === CHAINS.Holesky || chainId === CHAINS.Hoodi) {
       providerRpc.network.ensAddress = ENS_NAME_ADDRESS;
     }
+    // an ENS resolver must not be able to make the browser fetch an arbitrary URL (EIP-3668)
+    providerRpc.disableCcipRead = true;
     return providerRpc.lookupAddress(address);
   };
 
