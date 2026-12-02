@@ -1,0 +1,24 @@
+name: CI K8s Dev
+
+run-name: Build and push trp-ui:dev to dev
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop
+    paths-ignore:
+      - ".github/**"
+      - "**.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    uses: lidofinance/actions/.github/workflows/k8s-build-push-harbor.yml@main
+    with:
+      target: dev
+      harbor_project: team-daotech
+      image: trp-ui
+    secrets: inherit
