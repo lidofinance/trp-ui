@@ -1,0 +1,49 @@
+FROM docker.io/lidofinance/dhi-node:24.22.3-alpine3.24-dev@sha256:665a173e7d07f3707c68311c6722c91a4524eb7ffd09fe8f400f62fa12d81fd8 AS deps
+
+WORKDIR /app
+COPY package.json yarn.lock ./
+
+FROM deps AS production-deps
+RUN yarn install --production --frozen-lockfile --non-interactive --ignore-scripts
+
+FROM deps AS build
+RUN yarn install --frozen-lockfile --non-interactive --ignore-scripts
+
+COPY . .
+RUN NODE_NO_BUILD_DYNAMICS=true yarn typechain && yarn build \
+  && rm -rf /app/.next/cache /app/public/runtime \
+  && mkdir /app/public/runtime
+
+FROM docker.io/lidofinance/dhi-node:24.22.3-alpine3.24@sha256:4544851709621aa77a18134101ef4cd6af39233cf57bdfe2adcc17e2e72866db AS base
+
+ENV NEXT_TELEMETRY_DISABLED=1 \
+  SUPPORTED_CHAINS="1" \
+  CHAIN_ID="1"
+
+WORKDIR /app
+COPY --from=production-deps /app/node_modules ./node_modules
+COPY --from=build /app/.next ./.next
+COPY --from=build --chown=1000:1000 /app/public ./public
+COPY --from=build \
+  /app/package.json \
+  /app/server.mjs \
+  /app/next.config.mjs \
+  /app/next-logger.config.cjs \
+  /app/env-dynamics.mjs \
+  /app/build-info.json \
+  ./
+COPY --from=build /app/config/csp-policy.mjs ./config/csp-policy.mjs
+COPY --from=build \
+  /app/scripts/entrypoint-prod.mjs \
+  /app/scripts/build-dynamics.mjs \
+  /app/scripts/log-environment-variables.mjs \
+  ./scripts/
+COPY --from=build /app/scripts/startup-checks/validation-file.mjs ./scripts/startup-checks/validation-file.mjs
+
+USER 1000:1000
+EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=3s \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+CMD ["node", "scripts/entrypoint-prod.mjs"]
