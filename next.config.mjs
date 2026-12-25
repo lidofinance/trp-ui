@@ -97,7 +97,7 @@ export default {
         ],
       },
       {
-        source: '/favicon:size*',
+        source: '/favicon:size',
         headers: [{ key: CACHE_CONTROL_HEADER, value: CACHE_CONTROL_VALUE }],
       },
       {
